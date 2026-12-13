@@ -1,0 +1,21 @@
+{
+  "name": "agent-connectors",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.26.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "typecheck": "pnpm -r --workspace-concurrency=1 run typecheck",
+    "test": "pnpm -r --workspace-concurrency=1 run test",
+    "check": "pnpm typecheck && pnpm test",
+    "upstream:check": "node scripts/upstream.mjs check",
+    "upstream:diff": "node scripts/upstream.mjs diff",
+    "upstream:status": "node scripts/upstream.mjs status"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "typescript": "^5.9.3"
+  }
+}

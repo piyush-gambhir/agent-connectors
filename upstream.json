@@ -1,0 +1,90 @@
+{
+  "upstream": {
+    "repo": "pingdotgg/t3code",
+    "url": "https://github.com/pingdotgg/t3code",
+    "license": "MIT",
+    "branch": "main",
+    "commit": "d0ef07d09efadd4358f82a844812b07f729472ab",
+    "commitDate": "2026-12-13T13:39:54Z",
+    "copiedAt": "2026-12-13"
+  },
+  "trackedPaths": [
+    "packages/effect-codex-app-server",
+    "packages/effect-acp",
+    "packages/provider-core/src/server/ProviderAdapter.ts",
+    "apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.ts",
+    "apps/server/src/orchestration-v2/Adapters/CodexAdapterV2.ts",
+    "apps/server/src/orchestration-v2/Adapters/AntigravityAdapterV2.ts",
+    "apps/server/src/orchestration-v2/Adapters/ProviderTextDeltaCoalescer.ts",
+    "apps/server/src/provider/ClaudeProvider.ts",
+    "apps/server/src/provider/CodexProvider.ts",
+    "apps/server/src/provider/AntigravityProvider.ts",
+    "apps/server/src/provider/codexLaunchArgs.ts",
+    "apps/server/src/provider/ClaudeTurnTokenUsage.ts",
+    "apps/server/src/provider/CodexTurnTokenUsage.ts",
+    "apps/server/src/provider/CodexToolPresentation.ts",
+    "apps/server/src/provider/providerCompatibility.ts",
+    "apps/server/src/provider/localBinaryProbe.ts",
+    "apps/server/src/provider/Drivers/ClaudeDriver.ts",
+    "apps/server/src/provider/Drivers/CodexDriver.ts",
+    "apps/server/src/provider/Drivers/AntigravityDriver.ts"
+  ],
+  "entries": [
+    {
+      "localPath": "packages/effect-codex-app-server",
+      "upstreamPath": "packages/effect-codex-app-server",
+      "mode": "verbatim",
+      "copiedAt": "2026-12-13",
+      "upstreamCommit": "d0ef07d09efadd4358f82a844812b07f729472ab",
+      "notes": "Verbatim MIT copy of T3 Code's typed Codex app-server JSON-RPC stdio client (package.json detached from T3 catalog)."
+    },
+    {
+      "localPath": "packages/effect-acp",
+      "upstreamPath": "packages/effect-acp",
+      "mode": "verbatim",
+      "copiedAt": "2026-12-13",
+      "upstreamCommit": "d0ef07d09efadd4358f82a844812b07f729472ab",
+      "notes": "Verbatim MIT copy of T3 Code's typed Agent Client Protocol (ACP) JSON-RPC stdio client (package.json detached from T3 catalog)."
+    },
+    {
+      "localPath": "upstream/t3code",
+      "upstreamPath": "apps/server/src/orchestration-v2/Adapters + apps/server/src/provider + packages/provider-core",
+      "mode": "reference",
+      "copiedAt": "2026-12-13",
+      "upstreamCommit": "d0ef07d09efadd4358f82a844812b07f729472ab",
+      "notes": "Verbatim dated snapshot of T3 Code's server-side Claude, Codex, and Antigravity adapter/driver sources for 1-to-1 diffing and selective porting."
+    },
+    {
+      "localPath": "packages/core",
+      "upstreamPath": null,
+      "mode": "custom",
+      "copiedAt": "2026-12-13",
+      "upstreamCommit": "d0ef07d09efadd4358f82a844812b07f729472ab",
+      "notes": "Framework-free AgentConnector interface, normalized streaming events, approval flow, and binary probe helpers."
+    },
+    {
+      "localPath": "packages/claude",
+      "upstreamPath": "apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.ts",
+      "mode": "adapted",
+      "copiedAt": "2026-12-13",
+      "upstreamCommit": "d0ef07d09efadd4358f82a844812b07f729472ab",
+      "notes": "Standalone Claude Code connector built on @anthropic-ai/claude-agent-sdk implementing @agent-connectors/core."
+    },
+    {
+      "localPath": "packages/codex",
+      "upstreamPath": "apps/server/src/orchestration-v2/Adapters/CodexAdapterV2.ts",
+      "mode": "adapted",
+      "copiedAt": "2026-12-13",
+      "upstreamCommit": "d0ef07d09efadd4358f82a844812b07f729472ab",
+      "notes": "Standalone Codex connector over codex app-server JSON-RPC stdio (backed by effect-codex-app-server schemas/patterns) implementing @agent-connectors/core."
+    },
+    {
+      "localPath": "packages/acp",
+      "upstreamPath": "apps/server/src/orchestration-v2/Adapters/AntigravityAdapterV2.ts",
+      "mode": "adapted",
+      "copiedAt": "2026-12-13",
+      "upstreamCommit": "d0ef07d09efadd4358f82a844812b07f729472ab",
+      "notes": "Standalone ACP connector backed by effect-acp for ACP-compatible agents (Antigravity, Cursor, Kiro, OpenCode) implementing @agent-connectors/core."
+    }
+  ]
+}
