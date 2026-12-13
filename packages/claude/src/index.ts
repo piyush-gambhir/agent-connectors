@@ -54,6 +54,32 @@ interface PendingApproval {
   readonly resolve: (result: PermissionResult) => void;
 }
 
+function parseClaudeExtraArgs(
+  args: ReadonlyArray<string> | undefined,
+): Record<string, string | null> | undefined {
+  if (!args || args.length === 0) return undefined;
+  const out: Record<string, string | null> = {};
+  for (let i = 0; i < args.length; i++) {
+    const raw = args[i]?.trim();
+    if (!raw) continue;
+    const stripped = raw.replace(/^--?/u, "");
+    if (!stripped) continue;
+    const eq = stripped.indexOf("=");
+    if (eq > 0) {
+      out[stripped.slice(0, eq)] = stripped.slice(eq + 1);
+      continue;
+    }
+    const next = args[i + 1];
+    if (next !== undefined && !next.startsWith("-")) {
+      out[stripped] = next;
+      i++;
+    } else {
+      out[stripped] = null;
+    }
+  }
+  return Object.keys(out).length > 0 ? out : undefined;
+}
+
 function formatPromptWithAttachments(
   prompt: string,
   attachments: ReadonlyArray<AgentAttachment> | undefined,
@@ -208,6 +234,9 @@ class ClaudeSession implements AgentSession {
         : {}),
       ...(this.options.maxTurns !== undefined ? { maxTurns: this.options.maxTurns } : {}),
       ...(this.options.env ? { env: { ...process.env, ...this.options.env } } : {}),
+      ...(parseClaudeExtraArgs(this.options.extraArgs)
+        ? { extraArgs: parseClaudeExtraArgs(this.options.extraArgs) }
+        : {}),
     };
 
     const prompt = formatPromptWithAttachments(input.prompt, input.attachments);
