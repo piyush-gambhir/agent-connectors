@@ -1,17 +1,15 @@
 # agent-connectors
 
-Reusable TypeScript connectors for local coding agents (Claude Code, OpenAI Codex, and ACP-compatible agents), built for Hexphase and other personal projects.
+Clean, independent TypeScript connectors for local coding agents (Claude Code, OpenAI Codex, and ACP-compatible agents), built for Hexphase and other personal projects.
 
-Protocol clients (`effect-codex-app-server` and `effect-acp`) and dated reference adapters are copied from [pingdotgg/t3code](https://github.com/pingdotgg/t3code) under the MIT License, wrapped behind a clean, framework-free TypeScript API (`@agent-connectors/core`) with zero NestJS, Next.js, or database dependencies.
+Zero framework lock-in: no NestJS, Next.js, Postgres, Effect-TS, or T3 Code runtime dependencies.
 
 ## Packages
 
-- **`@agent-connectors/core`** (`packages/core`): Unified `AgentConnector` / `AgentSession` interface, normalized streaming events (`text.delta`, `thinking.delta`, `tool.started`, `tool.updated`, `tool.completed`, `approval.requested`, `usage.updated`, `turn.started`, `turn.completed`, `error`), approval flow, and local CLI binary probing.
-- **`@agent-connectors/claude`** (`packages/claude`): Connector for local Claude Code via `@anthropic-ai/claude-agent-sdk` (uses your local `claude` login by default, with optional `ANTHROPIC_API_KEY` override).
-- **`@agent-connectors/codex`** (`packages/codex`): Connector for local OpenAI Codex via `codex app-server` JSON-RPC over stdio (uses your local `codex` login by default, with optional `OPENAI_API_KEY` override).
-- **`@agent-connectors/acp`** (`packages/acp`): Connector for any Agent Client Protocol (ACP) CLI agent over stdio JSON-RPC (Antigravity, Cursor, Kiro, OpenCode, etc.), backed by `effect-acp`.
-- **`effect-codex-app-server`** (`packages/effect-codex-app-server`): Verbatim MIT copy of T3 Code's typed Codex app-server protocol client and schemas.
-- **`effect-acp`** (`packages/effect-acp`): Verbatim MIT copy of T3 Code's typed ACP protocol client and schemas.
+- **`@agent-connectors/core`** (`packages/core`): Zero-dependency `AgentConnector` / `AgentSession` interface, normalized streaming events (`text.delta`, `thinking.delta`, `tool.started`, `tool.updated`, `tool.completed`, `approval.requested`, `usage.updated`, `turn.started`, `turn.completed`, `error`), `EventHub`, and local CLI binary probing.
+- **`@agent-connectors/claude`** (`packages/claude`): Connector for local Claude Code via `@anthropic-ai/claude-agent-sdk` (uses your local `claude` login by default, with optional `ANTHROPIC_API_KEY` env override).
+- **`@agent-connectors/codex`** (`packages/codex`): Connector for local OpenAI Codex via `codex app-server` JSON-RPC over stdio (supports `thread/start`, `thread/resume`, `turn/start`, `turn/steer`, `turn/interrupt`, approval roundtrips, and optional `OPENAI_API_KEY` env override).
+- **`@agent-connectors/acp`** (`packages/acp`): Connector for any Agent Client Protocol (ACP) CLI agent over stdio JSON-RPC (Antigravity, Cursor, Kiro, OpenCode, etc.).
 
 ## Quick Start
 
@@ -20,7 +18,7 @@ pnpm install
 pnpm check
 ```
 
-Example usage from Hexphase or another Node/TypeScript project:
+Example usage:
 
 ```ts
 import { createClaudeConnector } from "@agent-connectors/claude";
@@ -30,6 +28,7 @@ const codex = createCodexConnector();
 const session = await codex.startSession({
   cwd: "/path/to/repo",
   model: "gpt-5.3-codex",
+  effort: "high",
   approvalPolicy: "on-request",
 });
 
@@ -45,6 +44,6 @@ unsubscribe();
 await session.close();
 ```
 
-## Upstream Tracking
+## Optional Upstream Reference Check
 
-See [UPSTREAM.md](./UPSTREAM.md) and [upstream.json](./upstream.json) for exact copy dates, upstream commits, and how to inspect new changes in `pingdotgg/t3code` (`pnpm upstream:check` and `pnpm upstream:diff`).
+See [UPSTREAM.md](./UPSTREAM.md) and [upstream.json](./upstream.json) to check what changed in `pingdotgg/t3code`'s connector files since the last review date (`pnpm upstream:check`, `pnpm upstream:diff`).

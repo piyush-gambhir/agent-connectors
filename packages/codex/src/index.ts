@@ -54,6 +54,7 @@ const APPROVAL_REQUEST_METHODS = new Set([
 class CodexSession implements AgentSession {
   readonly provider = "codex" as const;
   readonly cwd: string;
+  private readonly defaultEffort: CodexSessionOptions["effort"];
   private threadId = "";
   private activeTurnId: string | undefined;
   private activeTurnWaiter:
@@ -69,9 +70,11 @@ class CodexSession implements AgentSession {
   private constructor(
     child: ChildProcessWithoutNullStreams,
     cwd: string,
+    defaultEffort: CodexSessionOptions["effort"],
   ) {
     this.child = child;
     this.cwd = cwd;
+    this.defaultEffort = defaultEffort;
     this.attachStdio();
   }
 
@@ -90,7 +93,7 @@ class CodexSession implements AgentSession {
       stdio: ["pipe", "pipe", "pipe"],
     });
 
-    const session = new CodexSession(child, options.cwd);
+    const session = new CodexSession(child, options.cwd, options.effort);
     try {
       await session.rpcRequest("initialize", {
         clientInfo: {
@@ -162,11 +165,12 @@ class CodexSession implements AgentSession {
     });
 
     try {
+      const effort = input.effort ?? this.defaultEffort;
       const resp = await this.rpcRequest("turn/start", {
         threadId: this.threadId,
         input: [{ type: "text", text: input.prompt }],
         ...(input.model ? { model: input.model } : {}),
-        ...(input.effort ? { effort: input.effort } : {}),
+        ...(effort ? { effort } : {}),
       });
       const turnRec =
         resp && typeof resp === "object"
@@ -181,6 +185,17 @@ class CodexSession implements AgentSession {
     }
 
     await turnDone;
+  }
+
+  async steer(prompt: string): Promise<void> {
+    if (this.closed || !this.activeTurnId) {
+      throw new Error("Cannot steer CodexSession when no turn is active.");
+    }
+    await this.rpcRequest("turn/steer", {
+      threadId: this.threadId,
+      expectedTurnId: this.activeTurnId,
+      input: [{ type: "text", text: prompt }],
+    });
   }
 
   async respondApproval(requestId: string, decision: AgentApprovalDecision): Promise<void> {
@@ -381,5 +396,3 @@ export {
   mapCodexSandboxMode,
   normalizeCodexNotification,
 } from "./normalize.ts";
-export * as CodexProtocolClient from "effect-codex-app-server/client";
-export * as CodexProtocolSchema from "effect-codex-app-server/schema";

@@ -197,9 +197,6 @@ importers:
       '@agent-connectors/core':
         specifier: workspace:*
         version: link:../core
-      effect-acp:
-        specifier: workspace:*
-        version: link:../effect-acp
 
   packages/claude:
     dependencies:
@@ -215,23 +212,8 @@ importers:
       '@agent-connectors/core':
         specifier: workspace:*
         version: link:../core
-      effect-codex-app-server:
-        specifier: workspace:*
-        version: link:../effect-codex-app-server
 
   packages/core: {}
-
-  packages/effect-acp:
-    dependencies:
-      effect:
-        specifier: 4.2.0
-        version: 4.2.0
-
-  packages/effect-codex-app-server:
-    dependencies:
-      effect:
-        specifier: 4.2.0
-        version: 4.2.0
 
 packages:
 
@@ -404,9 +386,6 @@ packages:
 
   ee-first@1.1.1:
     resolution: {integrity: sha512-WMwm9LhRUo+WUaRN+vRuETqG89IgZphVSNkdFgeb6sS/E4OrDIN7t48CAewSHXc6C8lefD8KKfr5vY61brQlow==}
-
-  effect@4.2.0:
-    resolution: {integrity: sha512-F5lnrhVrAME4UWzeguo4Wi7PEKzWB9hLWa23FU1ZN5j3mY0EgJkLw0Oi+7Xu06IS+ek6Lyhop1lT3mN0+f6yvQ==}
 
   encodeurl@2.0.3:
     resolution: {integrity: sha512-mIteYONiEfc4xWf2F1WXovh1c8npzS00vNeiUPdwFF+QlVJni+gNvpQltLMQhob8rew/bWWc/bGTuUr0EUGt0w==}
@@ -865,8 +844,6 @@ snapshots:
       gopd: 1.2.0
 
   ee-first@1.1.1: {}
-
-  effect@4.2.0: {}
 
   encodeurl@2.0.3: {}
 

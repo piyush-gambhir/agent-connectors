@@ -140,6 +140,8 @@ export interface AgentSession {
   subscribe(listener: AgentEventListener): () => void;
   /** Start a new turn and resolve once that turn finishes (or fails/interrupts). */
   sendTurn(input: AgentTurnInput): Promise<void>;
+  /** Optional mid-turn steering message supported by providers like Codex. */
+  steer?(prompt: string): Promise<void>;
   /** Respond to a pending `approval.requested` event by its `requestId`. */
   respondApproval(requestId: string, decision: AgentApprovalDecision): Promise<void>;
   /** Interrupt the currently running turn, if any. */

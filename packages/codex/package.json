@@ -13,7 +13,6 @@
     "test": "node --test src/*.test.ts"
   },
   "dependencies": {
-    "@agent-connectors/core": "workspace:*",
-    "effect-codex-app-server": "workspace:*"
+    "@agent-connectors/core": "workspace:*"
   }
 }

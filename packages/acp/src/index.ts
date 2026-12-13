@@ -356,5 +356,3 @@ export function createAcpConnector(config: AcpConnectorConfig): AgentConnector<A
 }
 
 export { normalizeAcpSessionUpdate } from "./normalize.ts";
-export * as AcpProtocolClient from "effect-acp/client";
-export * as AcpProtocolSchema from "effect-acp/schema";

@@ -135,6 +135,7 @@ class ClaudeSession implements AgentSession {
       ...(permissionMode === "bypassPermissions" ? { allowDangerouslySkipPermissions: true } : {}),
       ...(permissionMode !== "bypassPermissions" ? { canUseTool } : {}),
       ...(input.model ?? this.options.model ? { model: input.model ?? this.options.model } : {}),
+      ...(input.effort ?? this.options.effort ? { effort: input.effort ?? this.options.effort } : {}),
       ...(this.resumeId ? { resume: this.resumeId } : {}),
       ...(this.options.systemPrompt ? { systemPrompt: this.options.systemPrompt } : {}),
       ...(this.options.binaryPath ? { pathToClaudeCodeExecutable: this.options.binaryPath } : {}),
