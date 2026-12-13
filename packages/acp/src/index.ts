@@ -6,6 +6,7 @@ import {
   type AgentConnector,
   type AgentEvent,
   type AgentEventListener,
+  type AgentQuestionAnswers,
   type AgentSession,
   type AgentSessionOptions,
   type AgentTurnInput,
@@ -13,6 +14,7 @@ import {
   EventHub,
   nowIso,
   probeBinary,
+  TextDeltaCoalescer,
 } from "@agent-connectors/core";
 import { normalizeAcpSessionUpdate } from "./normalize.ts";
 
@@ -46,15 +48,24 @@ class AcpSession implements AgentSession {
   private sessionId = "";
   private activeTurnId: string | undefined;
   private readonly hub = new EventHub<AgentEvent>();
+  private readonly coalescer: TextDeltaCoalescer;
   private readonly child: ChildProcessWithoutNullStreams;
   private readonly pendingRpc = new Map<number, PendingRpc>();
   private readonly pendingPermissions = new Map<string, PendingPermission>();
   private nextRpcId = 1;
   private closed = false;
 
-  private constructor(child: ChildProcessWithoutNullStreams, cwd: string) {
+  private constructor(child: ChildProcessWithoutNullStreams, cwd: string, coalesceMs: number) {
     this.child = child;
     this.cwd = cwd;
+    this.coalescer = new TextDeltaCoalescer(coalesceMs, (delta) => {
+      this.hub.emit({
+        type: delta.kind === "text" ? "text.delta" : "thinking.delta",
+        ...(delta.turnId ? { turnId: delta.turnId } : {}),
+        text: delta.text,
+        timestamp: nowIso(),
+      });
+    });
     this.attachStdio();
   }
 
@@ -67,7 +78,7 @@ class AcpSession implements AgentSession {
       stdio: ["pipe", "pipe", "pipe"],
     });
 
-    const session = new AcpSession(child, options.cwd);
+    const session = new AcpSession(child, options.cwd, options.coalesceMs ?? 0);
     try {
       await session.rpcRequest("initialize", {
         protocolVersion: options.protocolVersion ?? 1,
@@ -130,6 +141,7 @@ class AcpSession implements AgentSession {
         sessionId: this.sessionId,
         prompt: [{ type: "text", text: input.prompt }],
       });
+      this.coalescer.flush();
       const rec =
         result && typeof result === "object" ? (result as Record<string, unknown>) : undefined;
       const stopReason = typeof rec?.stopReason === "string" ? rec.stopReason : "end_turn";
@@ -140,6 +152,7 @@ class AcpSession implements AgentSession {
         timestamp: nowIso(),
       });
     } catch (error) {
+      this.coalescer.flush();
       const message = error instanceof Error ? error.message : String(error);
       this.hub.emit({ type: "error", message, cause: error, timestamp: nowIso() });
       this.hub.emit({
@@ -195,6 +208,10 @@ class AcpSession implements AgentSession {
     });
   }
 
+  async respondQuestion(requestId: string, _answers: AgentQuestionAnswers): Promise<void> {
+    throw new Error(`No pending ACP question for requestId "${requestId}".`);
+  }
+
   async interrupt(): Promise<void> {
     if (this.closed || !this.activeTurnId) return;
     this.rpcNotify("session/cancel", { sessionId: this.sessionId });
@@ -204,6 +221,7 @@ class AcpSession implements AgentSession {
     if (this.closed) return;
     this.closed = true;
 
+    this.coalescer.dispose();
     for (const [, pending] of this.pendingRpc) {
       pending.reject(new Error("AcpSession closed."));
     }
@@ -319,6 +337,15 @@ class AcpSession implements AgentSession {
 
     if (method === "session/update") {
       for (const event of normalizeAcpSessionUpdate(msg.params, this.activeTurnId)) {
+        if (event.type === "text.delta") {
+          this.coalescer.push("text", event.text, event.turnId);
+          continue;
+        }
+        if (event.type === "thinking.delta") {
+          this.coalescer.push("thinking", event.text, event.turnId);
+          continue;
+        }
+        this.coalescer.flush();
         this.hub.emit(event);
       }
     }

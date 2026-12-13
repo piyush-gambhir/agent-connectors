@@ -1,4 +1,10 @@
-import type { AgentApprovalPolicy, AgentEvent, AgentTokenUsage } from "@agent-connectors/core";
+import type {
+  AgentApprovalPolicy,
+  AgentEvent,
+  AgentQuestionItem,
+  AgentQuestionOption,
+  AgentTokenUsage,
+} from "@agent-connectors/core";
 import { nowIso } from "@agent-connectors/core";
 import type { PermissionMode, SDKMessage } from "@anthropic-ai/claude-agent-sdk";
 
@@ -27,26 +33,71 @@ function asNumber(value: unknown): number | undefined {
   return typeof value === "number" && Number.isFinite(value) ? value : undefined;
 }
 
-export function extractClaudeUsage(raw: unknown): AgentTokenUsage | undefined {
+export function parseClaudeAskUserQuestions(input: Record<string, unknown>): AgentQuestionItem[] {
+  const rawQuestions = Array.isArray(input.questions) ? input.questions : [];
+  const parsed: AgentQuestionItem[] = [];
+  for (let i = 0; i < rawQuestions.length; i++) {
+    const q = asRecord(rawQuestions[i]);
+    const question = asString(q?.question);
+    if (!question) continue;
+    const header = asString(q?.header);
+    const rawOptions = Array.isArray(q?.options) ? q.options : [];
+    const options: AgentQuestionOption[] = [];
+    for (const o of rawOptions) {
+      const rec = asRecord(o);
+      const label = asString(rec?.label);
+      if (!label) continue;
+      const description = asString(rec?.description);
+      options.push({ label, ...(description ? { description } : {}) });
+    }
+    parsed.push({
+      id: asString(q?.id) ?? question,
+      question,
+      ...(header ? { header } : {}),
+      ...(options.length > 0 ? { options } : {}),
+      ...(typeof q?.multiSelect === "boolean" ? { multiSelect: q.multiSelect } : {}),
+    });
+  }
+  return parsed;
+}
+
+export function extractClaudeUsage(raw: unknown, modelUsage?: unknown): AgentTokenUsage | undefined {
   const rec = asRecord(raw);
-  if (!rec) return undefined;
-  const inputTokens = asNumber(rec.input_tokens);
-  const outputTokens = asNumber(rec.output_tokens);
-  const cacheReadTokens = asNumber(rec.cache_read_input_tokens);
-  const cacheWriteTokens = asNumber(rec.cache_creation_input_tokens);
+  const inputTokens = asNumber(rec?.input_tokens);
+  const outputTokens = asNumber(rec?.output_tokens);
+  const cacheReadTokens = asNumber(rec?.cache_read_input_tokens);
+  const cacheWriteTokens = asNumber(rec?.cache_creation_input_tokens);
+  const outputDetails = asRecord(rec?.output_tokens_details);
+  const thinkingTokens = asNumber(outputDetails?.thinking_tokens);
+
+  let contextWindow: number | undefined;
+  const mu = asRecord(modelUsage);
+  if (mu) {
+    for (const entry of Object.values(mu)) {
+      const cw = asNumber(asRecord(entry)?.contextWindow);
+      if (cw !== undefined && (contextWindow === undefined || cw > contextWindow)) {
+        contextWindow = cw;
+      }
+    }
+  }
+
   if (
     inputTokens === undefined &&
     outputTokens === undefined &&
+    thinkingTokens === undefined &&
     cacheReadTokens === undefined &&
-    cacheWriteTokens === undefined
+    cacheWriteTokens === undefined &&
+    contextWindow === undefined
   ) {
     return undefined;
   }
   return {
     ...(inputTokens !== undefined ? { inputTokens } : {}),
     ...(outputTokens !== undefined ? { outputTokens } : {}),
+    ...(thinkingTokens !== undefined ? { thinkingTokens } : {}),
     ...(cacheReadTokens !== undefined ? { cacheReadTokens } : {}),
     ...(cacheWriteTokens !== undefined ? { cacheWriteTokens } : {}),
+    ...(contextWindow !== undefined ? { contextWindow } : {}),
   };
 }
 
@@ -123,7 +174,7 @@ export function normalizeClaudeMessage(message: SDKMessage, turnId: string): Age
 
   if (message.type === "result") {
     const rec = asRecord(message);
-    const baseUsage = extractClaudeUsage(rec?.usage);
+    const baseUsage = extractClaudeUsage(rec?.usage, rec?.modelUsage);
     const totalCostUsd = asNumber(rec?.total_cost_usd);
     const usage: AgentTokenUsage | undefined =
       baseUsage || totalCostUsd !== undefined

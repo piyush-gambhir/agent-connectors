@@ -4,6 +4,39 @@ export type AgentApprovalPolicy = "on-request" | "auto-edit" | "never" | "read-o
 
 export type AgentReasoningEffort = "low" | "medium" | "high" | "xhigh";
 
+export interface AgentAttachment {
+  readonly kind: "image" | "file";
+  /** Local filesystem path (preferred for local desktop/CLI runners). */
+  readonly path?: string;
+  /** Optional inline base64 payload when no file path is provided. */
+  readonly dataBase64?: string;
+  readonly mimeType?: string;
+  readonly name?: string;
+}
+
+export interface AgentQuestionOption {
+  readonly label: string;
+  readonly description?: string;
+}
+
+export interface AgentQuestionItem {
+  readonly id: string;
+  readonly header?: string;
+  readonly question: string;
+  readonly options?: ReadonlyArray<AgentQuestionOption>;
+  readonly multiSelect?: boolean;
+}
+
+/** Map of question id (or question text) -> selected option label(s) or free-text answer. */
+export type AgentQuestionAnswers = Readonly<Record<string, string | ReadonlyArray<string>>>;
+
+export interface AgentModelInfo {
+  readonly id: string;
+  readonly label: string;
+  readonly supportsEffort?: boolean;
+  readonly defaultEffort?: AgentReasoningEffort;
+}
+
 export interface AgentSessionOptions {
   /** Working directory (typically an isolated git worktree for an issue). */
   readonly cwd: string;
@@ -23,12 +56,15 @@ export interface AgentSessionOptions {
   readonly extraArgs?: ReadonlyArray<string>;
   /** Optional environment overrides (e.g. ANTHROPIC_API_KEY / OPENAI_API_KEY). */
   readonly env?: Readonly<Record<string, string | undefined>>;
+  /** Optional debounce window in ms to coalesce tiny text/thinking deltas (0 disables). */
+  readonly coalesceMs?: number;
 }
 
 export interface AgentTurnInput {
   readonly prompt: string;
   readonly model?: string;
   readonly effort?: AgentReasoningEffort;
+  readonly attachments?: ReadonlyArray<AgentAttachment>;
 }
 
 export interface AgentApprovalDecision {
@@ -40,8 +76,10 @@ export interface AgentApprovalDecision {
 export interface AgentTokenUsage {
   readonly inputTokens?: number;
   readonly outputTokens?: number;
+  readonly thinkingTokens?: number;
   readonly cacheReadTokens?: number;
   readonly cacheWriteTokens?: number;
+  readonly contextWindow?: number;
   readonly totalCostUsd?: number;
 }
 
@@ -103,6 +141,12 @@ export type AgentEvent =
       readonly timestamp: string;
     }
   | {
+      readonly type: "question.requested";
+      readonly requestId: string;
+      readonly questions: ReadonlyArray<AgentQuestionItem>;
+      readonly timestamp: string;
+    }
+  | {
       readonly type: "usage.updated";
       readonly turnId?: string;
       readonly usage: AgentTokenUsage;
@@ -144,6 +188,10 @@ export interface AgentSession {
   steer?(prompt: string): Promise<void>;
   /** Respond to a pending `approval.requested` event by its `requestId`. */
   respondApproval(requestId: string, decision: AgentApprovalDecision): Promise<void>;
+  /** Respond to a pending `question.requested` event by its `requestId`. */
+  respondQuestion(requestId: string, answers: AgentQuestionAnswers): Promise<void>;
+  /** Optional context compaction supported by providers like Codex. */
+  compact?(): Promise<void>;
   /** Interrupt the currently running turn, if any. */
   interrupt(): Promise<void>;
   /** Gracefully terminate the underlying agent process and close the session. */
@@ -153,7 +201,10 @@ export interface AgentSession {
 export interface BinaryProbeResult {
   readonly available: boolean;
   readonly binary: string;
+  readonly resolvedPath?: string;
   readonly version?: string;
+  readonly semver?: string;
+  readonly meetsMinVersion?: boolean;
   readonly error?: string;
 }
 

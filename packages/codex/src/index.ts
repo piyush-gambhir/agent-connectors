@@ -5,6 +5,7 @@ import {
   type AgentConnector,
   type AgentEvent,
   type AgentEventListener,
+  type AgentQuestionAnswers,
   type AgentSession,
   type AgentSessionOptions,
   type AgentTurnInput,
@@ -12,13 +13,16 @@ import {
   EventHub,
   nowIso,
   probeBinary,
+  TextDeltaCoalescer,
 } from "@agent-connectors/core";
 import {
+  buildCodexTurnInput,
   codexAppServerArgs,
   mapCodexApprovalDecision,
   mapCodexApprovalPolicy,
   mapCodexSandboxMode,
   normalizeCodexNotification,
+  parseCodexUserInputQuestions,
 } from "./normalize.ts";
 
 export interface CodexConnectorConfig {
@@ -39,7 +43,7 @@ interface PendingRpc {
   readonly reject: (reason: Error) => void;
 }
 
-interface PendingApproval {
+interface PendingServerRequest {
   readonly rpcId: string | number;
   readonly method: string;
 }
@@ -51,6 +55,8 @@ const APPROVAL_REQUEST_METHODS = new Set([
   "applyPatchApproval",
 ]);
 
+const USER_INPUT_REQUEST_METHOD = "item/tool/requestUserInput";
+
 class CodexSession implements AgentSession {
   readonly provider = "codex" as const;
   readonly cwd: string;
@@ -61,9 +67,11 @@ class CodexSession implements AgentSession {
     | { readonly resolve: () => void; readonly reject: (error: Error) => void }
     | undefined;
   private readonly hub = new EventHub<AgentEvent>();
+  private readonly coalescer: TextDeltaCoalescer;
   private readonly child: ChildProcessWithoutNullStreams;
   private readonly pendingRpc = new Map<number, PendingRpc>();
-  private readonly pendingApprovals = new Map<string, PendingApproval>();
+  private readonly pendingApprovals = new Map<string, PendingServerRequest>();
+  private readonly pendingQuestions = new Map<string, PendingServerRequest>();
   private nextRpcId = 1;
   private closed = false;
 
@@ -71,10 +79,19 @@ class CodexSession implements AgentSession {
     child: ChildProcessWithoutNullStreams,
     cwd: string,
     defaultEffort: CodexSessionOptions["effort"],
+    coalesceMs: number,
   ) {
     this.child = child;
     this.cwd = cwd;
     this.defaultEffort = defaultEffort;
+    this.coalescer = new TextDeltaCoalescer(coalesceMs, (delta) => {
+      this.hub.emit({
+        type: delta.kind === "text" ? "text.delta" : "thinking.delta",
+        ...(delta.turnId ? { turnId: delta.turnId } : {}),
+        text: delta.text,
+        timestamp: nowIso(),
+      });
+    });
     this.attachStdio();
   }
 
@@ -93,7 +110,7 @@ class CodexSession implements AgentSession {
       stdio: ["pipe", "pipe", "pipe"],
     });
 
-    const session = new CodexSession(child, options.cwd, options.effort);
+    const session = new CodexSession(child, options.cwd, options.effort, options.coalesceMs ?? 0);
     try {
       await session.rpcRequest("initialize", {
         clientInfo: {
@@ -168,7 +185,7 @@ class CodexSession implements AgentSession {
       const effort = input.effort ?? this.defaultEffort;
       const resp = await this.rpcRequest("turn/start", {
         threadId: this.threadId,
-        input: [{ type: "text", text: input.prompt }],
+        input: buildCodexTurnInput(input.prompt, input.attachments),
         ...(input.model ? { model: input.model } : {}),
         ...(effort ? { effort } : {}),
       });
@@ -198,6 +215,11 @@ class CodexSession implements AgentSession {
     });
   }
 
+  async compact(): Promise<void> {
+    if (this.closed) throw new Error("CodexSession is already closed.");
+    await this.rpcRequest("thread/compact/start", { threadId: this.threadId });
+  }
+
   async respondApproval(requestId: string, decision: AgentApprovalDecision): Promise<void> {
     const pending = this.pendingApprovals.get(requestId);
     if (!pending) {
@@ -208,6 +230,26 @@ class CodexSession implements AgentSession {
       jsonrpc: "2.0",
       id: pending.rpcId,
       result: { decision: mapCodexApprovalDecision(decision) },
+    });
+  }
+
+  async respondQuestion(requestId: string, answers: AgentQuestionAnswers): Promise<void> {
+    const pending = this.pendingQuestions.get(requestId);
+    if (!pending) {
+      throw new Error(`No pending Codex question for requestId "${requestId}".`);
+    }
+    this.pendingQuestions.delete(requestId);
+
+    const formatted: Record<string, { readonly answers: ReadonlyArray<string> }> = {};
+    for (const [id, value] of Object.entries(answers)) {
+      formatted[id] = {
+        answers: Array.isArray(value) ? value.map(String) : [String(value)],
+      };
+    }
+    this.writeJson({
+      jsonrpc: "2.0",
+      id: pending.rpcId,
+      result: { answers: formatted },
     });
   }
 
@@ -223,11 +265,13 @@ class CodexSession implements AgentSession {
     if (this.closed) return;
     this.closed = true;
 
+    this.coalescer.dispose();
     for (const [, pending] of this.pendingRpc) {
       pending.reject(new Error("CodexSession closed."));
     }
     this.pendingRpc.clear();
     this.pendingApprovals.clear();
+    this.pendingQuestions.clear();
 
     const waiter = this.activeTurnWaiter;
     this.activeTurnWaiter = undefined;
@@ -263,11 +307,13 @@ class CodexSession implements AgentSession {
     this.child.stderr.on("data", (chunk: Buffer) => {
       const text = chunk.toString("utf8").trim();
       if (text) {
+        this.coalescer.flush();
         this.hub.emit({ type: "error", message: text, timestamp: nowIso() });
       }
     });
 
     this.child.on("exit", (code, signal) => {
+      this.coalescer.flush();
       const err = new Error(
         `codex app-server exited (code=${code ?? "null"}, signal=${signal ?? "null"})`,
       );
@@ -295,7 +341,6 @@ class CodexSession implements AgentSession {
     const hasId = typeof msg.id === "number" || typeof msg.id === "string";
     const method = typeof msg.method === "string" ? msg.method : undefined;
 
-    // 1. Response to one of our outgoing requests
     if (hasId && !method && typeof msg.id === "number") {
       const pending = this.pendingRpc.get(msg.id);
       if (!pending) return;
@@ -311,14 +356,25 @@ class CodexSession implements AgentSession {
       return;
     }
 
-    // 2. Server-initiated request (e.g. command/file approval)
     if (hasId && method) {
+      this.coalescer.flush();
       const rpcId = msg.id as string | number;
-      if (APPROVAL_REQUEST_METHODS.has(method)) {
+      if (method === USER_INPUT_REQUEST_METHOD) {
         const requestId = String(rpcId);
-        const params = msg.params && typeof msg.params === "object"
-          ? (msg.params as Record<string, unknown>)
-          : undefined;
+        const questions = parseCodexUserInputQuestions(msg.params);
+        this.pendingQuestions.set(requestId, { rpcId, method });
+        this.hub.emit({
+          type: "question.requested",
+          requestId,
+          questions,
+          timestamp: nowIso(),
+        });
+      } else if (APPROVAL_REQUEST_METHODS.has(method)) {
+        const requestId = String(rpcId);
+        const params =
+          msg.params && typeof msg.params === "object"
+            ? (msg.params as Record<string, unknown>)
+            : undefined;
         this.pendingApprovals.set(requestId, { rpcId, method });
         this.hub.emit({
           type: "approval.requested",
@@ -338,10 +394,18 @@ class CodexSession implements AgentSession {
       return;
     }
 
-    // 3. Server notification
     if (method) {
       const events = normalizeCodexNotification(method, msg.params);
       for (const event of events) {
+        if (event.type === "text.delta") {
+          this.coalescer.push("text", event.text, event.turnId);
+          continue;
+        }
+        if (event.type === "thinking.delta") {
+          this.coalescer.push("thinking", event.text, event.turnId);
+          continue;
+        }
+        this.coalescer.flush();
         if (event.type === "turn.started") {
           this.activeTurnId = event.turnId;
         }
@@ -390,9 +454,11 @@ export function createCodexConnector(
 }
 
 export {
+  buildCodexTurnInput,
   codexAppServerArgs,
   mapCodexApprovalDecision,
   mapCodexApprovalPolicy,
   mapCodexSandboxMode,
   normalizeCodexNotification,
+  parseCodexUserInputQuestions,
 } from "./normalize.ts";

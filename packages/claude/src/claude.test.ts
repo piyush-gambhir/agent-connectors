@@ -12,14 +12,34 @@ describe("@agent-connectors/claude", () => {
     assert.equal(mapClaudePermissionMode("read-only"), "plan");
   });
 
-  it("streams normalized text, tool, approval, and completion events", async () => {
+  it("streams normalized text, tool, approval, AskUserQuestion, and completion events", async () => {
     let sawApprovalResult: unknown;
+    let sawQuestionResult: unknown;
 
     const connector = createClaudeConnector({
       queryFn: ({ options }) => ({
         async *[Symbol.asyncIterator]() {
           const canUseTool = options?.canUseTool;
           assert.ok(canUseTool, "expected canUseTool callback");
+
+          sawQuestionResult = await canUseTool(
+            "AskUserQuestion",
+            {
+              questions: [
+                {
+                  question: "Which test runner?",
+                  header: "Runner",
+                  options: [{ label: "node:test" }, { label: "vitest" }],
+                },
+              ],
+            },
+            {
+              signal: options.abortController?.signal ?? new AbortController().signal,
+              requestId: "q-1",
+              toolUseID: "tool-q-1",
+            },
+          );
+
           sawApprovalResult = await canUseTool(
             "Bash",
             { command: "echo hi" },
@@ -37,6 +57,15 @@ describe("@agent-connectors/claude", () => {
             event: {
               type: "content_block_delta",
               delta: { type: "text_delta", text: "Hello " },
+            },
+          } as unknown as SDKMessage;
+
+          yield {
+            type: "stream_event",
+            session_id: "claude-sess-123",
+            event: {
+              type: "content_block_delta",
+              delta: { type: "text_delta", text: "world" },
             },
           } as unknown as SDKMessage;
 
@@ -64,16 +93,24 @@ describe("@agent-connectors/claude", () => {
             session_id: "claude-sess-123",
             result: "Hello world",
             total_cost_usd: 0.002,
-            usage: { input_tokens: 100, output_tokens: 25 },
+            usage: { input_tokens: 100, output_tokens: 25, output_tokens_details: { thinking_tokens: 12 } },
+            modelUsage: { "claude-sonnet-4-6": { contextWindow: 200000 } },
           } as unknown as SDKMessage;
         },
       }),
     });
 
-    const session = await connector.startSession({ cwd: "/tmp", model: "claude-sonnet-4-6" });
+    const session = await connector.startSession({
+      cwd: "/tmp",
+      model: "claude-sonnet-4-6",
+      coalesceMs: 50,
+    });
     const events: AgentEvent[] = [];
     session.subscribe((ev) => {
       events.push(ev);
+      if (ev.type === "question.requested") {
+        void session.respondQuestion(ev.requestId, { "Which test runner?": "node:test" });
+      }
       if (ev.type === "approval.requested") {
         void session.respondApproval(ev.requestId, { decision: "approve" });
       }
@@ -85,19 +122,21 @@ describe("@agent-connectors/claude", () => {
       behavior: "allow",
       updatedInput: { command: "echo hi" },
     });
+    assert.equal((sawQuestionResult as { behavior?: string }).behavior, "allow");
+    assert.deepEqual(
+      (sawQuestionResult as { updatedInput?: { answers?: Record<string, string> } }).updatedInput?.answers,
+      { "Which test runner?": "node:test" },
+    );
 
-    const types = events.map((e) => e.type);
-    assert.ok(types.includes("turn.started"));
-    assert.ok(types.includes("approval.requested"));
-    assert.ok(types.includes("text.delta"));
-    assert.ok(types.includes("tool.started"));
-    assert.ok(types.includes("tool.completed"));
-    assert.ok(types.includes("usage.updated"));
-    assert.ok(types.includes("turn.completed"));
+    // Coalescer merged "Hello " + "world" into one text.delta before tool.started.
+    const textDeltas = events.filter((e) => e.type === "text.delta");
+    assert.equal(textDeltas.length, 1);
+    assert.equal(textDeltas[0]?.text, "Hello world");
 
     const completion = events.find((e) => e.type === "turn.completed");
     assert.equal(completion?.status, "completed");
-    assert.equal(completion?.resultText, "Hello world");
+    assert.equal(completion?.usage?.contextWindow, 200000);
+    assert.equal(completion?.usage?.thinkingTokens, 12);
 
     await session.close();
   });

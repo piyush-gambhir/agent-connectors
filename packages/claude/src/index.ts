@@ -1,9 +1,11 @@
 import { randomUUID } from "node:crypto";
 import {
   type AgentApprovalDecision,
+  type AgentAttachment,
   type AgentConnector,
   type AgentEvent,
   type AgentEventListener,
+  type AgentQuestionAnswers,
   type AgentSession,
   type AgentSessionOptions,
   type AgentTurnInput,
@@ -11,6 +13,7 @@ import {
   EventHub,
   nowIso,
   probeBinary,
+  TextDeltaCoalescer,
 } from "@agent-connectors/core";
 import {
   type CanUseTool,
@@ -19,7 +22,11 @@ import {
   query,
   type SDKMessage,
 } from "@anthropic-ai/claude-agent-sdk";
-import { mapClaudePermissionMode, normalizeClaudeMessage } from "./normalize.ts";
+import {
+  mapClaudePermissionMode,
+  normalizeClaudeMessage,
+  parseClaudeAskUserQuestions,
+} from "./normalize.ts";
 
 export type ClaudeQueryFn = (params: {
   prompt: string;
@@ -47,15 +54,29 @@ interface PendingApproval {
   readonly resolve: (result: PermissionResult) => void;
 }
 
+function formatPromptWithAttachments(
+  prompt: string,
+  attachments: ReadonlyArray<AgentAttachment> | undefined,
+): string {
+  if (!attachments || attachments.length === 0) return prompt;
+  const refs = attachments
+    .map((a) => (a.path ? `- [${a.kind}] ${a.path}` : a.name ? `- [${a.kind}] ${a.name}` : null))
+    .filter((line): line is string => line !== null);
+  if (refs.length === 0) return prompt;
+  return `${prompt}\n\nAttached files:\n${refs.join("\n")}`;
+}
+
 class ClaudeSession implements AgentSession {
   readonly provider = "claude" as const;
   readonly cwd: string;
   private sessionId: string;
   private resumeId: string | undefined;
   private readonly hub = new EventHub<AgentEvent>();
+  private readonly coalescer: TextDeltaCoalescer;
   private readonly options: ClaudeSessionOptions;
   private readonly queryFn: ClaudeQueryFn;
   private readonly pendingApprovals = new Map<string, PendingApproval>();
+  private readonly pendingQuestions = new Map<string, PendingApproval>();
   private activeAbort: AbortController | undefined;
   private closed = false;
 
@@ -65,6 +86,14 @@ class ClaudeSession implements AgentSession {
     this.cwd = options.cwd;
     this.sessionId = options.resumeSessionId ?? randomUUID();
     this.resumeId = options.resumeSessionId;
+    this.coalescer = new TextDeltaCoalescer(options.coalesceMs ?? 0, (delta) => {
+      this.hub.emit({
+        type: delta.kind === "text" ? "text.delta" : "thinking.delta",
+        ...(delta.turnId ? { turnId: delta.turnId } : {}),
+        text: delta.text,
+        timestamp: nowIso(),
+      });
+    });
   }
 
   get id(): string {
@@ -92,14 +121,48 @@ class ClaudeSession implements AgentSession {
     const permissionMode = mapClaudePermissionMode(policy);
 
     const canUseTool: CanUseTool = async (toolName, toolInput, ctx) => {
-      if (policy === "never") {
-        return { behavior: "allow", updatedInput: toolInput };
-      }
+      this.coalescer.flush();
+
       if (this.closed || ctx.signal.aborted) {
         return { behavior: "deny", message: "Session interrupted or closed." };
       }
 
       const requestId = ctx.requestId || ctx.toolUseID || randomUUID();
+
+      // Intercept Claude Code's structured AskUserQuestion tool so UIs/Inbox can answer natively.
+      if (toolName === "AskUserQuestion") {
+        const questions = parseClaudeAskUserQuestions(toolInput);
+        if (questions.length > 0) {
+          return new Promise<PermissionResult>((resolve) => {
+            const onAbort = () => {
+              if (this.pendingQuestions.delete(requestId)) {
+                resolve({ behavior: "deny", message: "Turn interrupted." });
+              }
+            };
+            ctx.signal.addEventListener("abort", onAbort, { once: true });
+
+            this.pendingQuestions.set(requestId, {
+              input: toolInput,
+              resolve: (result) => {
+                ctx.signal.removeEventListener("abort", onAbort);
+                resolve(result);
+              },
+            });
+
+            this.hub.emit({
+              type: "question.requested",
+              requestId,
+              questions,
+              timestamp: nowIso(),
+            });
+          });
+        }
+      }
+
+      if (policy === "never") {
+        return { behavior: "allow", updatedInput: toolInput };
+      }
+
       return new Promise<PermissionResult>((resolve) => {
         const onAbort = () => {
           if (this.pendingApprovals.delete(requestId)) {
@@ -132,8 +195,8 @@ class ClaudeSession implements AgentSession {
       includePartialMessages: true,
       permissionMode,
       abortController,
+      canUseTool,
       ...(permissionMode === "bypassPermissions" ? { allowDangerouslySkipPermissions: true } : {}),
-      ...(permissionMode !== "bypassPermissions" ? { canUseTool } : {}),
       ...(input.model ?? this.options.model ? { model: input.model ?? this.options.model } : {}),
       ...(input.effort ?? this.options.effort ? { effort: input.effort ?? this.options.effort } : {}),
       ...(this.resumeId ? { resume: this.resumeId } : {}),
@@ -147,9 +210,10 @@ class ClaudeSession implements AgentSession {
       ...(this.options.env ? { env: { ...process.env, ...this.options.env } } : {}),
     };
 
+    const prompt = formatPromptWithAttachments(input.prompt, input.attachments);
     let emittedCompletion = false;
     try {
-      const stream = this.queryFn({ prompt: input.prompt, options: queryOptions });
+      const stream = this.queryFn({ prompt, options: queryOptions });
       for await (const message of stream) {
         if ("session_id" in message && typeof message.session_id === "string" && message.session_id) {
           this.sessionId = message.session_id;
@@ -157,11 +221,21 @@ class ClaudeSession implements AgentSession {
         }
         const events = normalizeClaudeMessage(message, turnId);
         for (const event of events) {
+          if (event.type === "text.delta") {
+            this.coalescer.push("text", event.text, event.turnId);
+            continue;
+          }
+          if (event.type === "thinking.delta") {
+            this.coalescer.push("thinking", event.text, event.turnId);
+            continue;
+          }
+          this.coalescer.flush();
           if (event.type === "turn.completed") emittedCompletion = true;
           this.hub.emit(event);
         }
       }
 
+      this.coalescer.flush();
       if (!emittedCompletion) {
         this.hub.emit({
           type: "turn.completed",
@@ -171,6 +245,7 @@ class ClaudeSession implements AgentSession {
         });
       }
     } catch (error) {
+      this.coalescer.flush();
       if (abortController.signal.aborted) {
         if (!emittedCompletion) {
           this.hub.emit({
@@ -196,7 +271,7 @@ class ClaudeSession implements AgentSession {
       throw error;
     } finally {
       this.activeAbort = undefined;
-      this.drainPendingApprovals("Turn ended before approval was answered.");
+      this.drainPending("Turn ended before response was received.");
     }
   }
 
@@ -219,16 +294,33 @@ class ClaudeSession implements AgentSession {
     });
   }
 
+  async respondQuestion(requestId: string, answers: AgentQuestionAnswers): Promise<void> {
+    const pending = this.pendingQuestions.get(requestId);
+    if (!pending) {
+      throw new Error(`No pending Claude question for requestId "${requestId}".`);
+    }
+    this.pendingQuestions.delete(requestId);
+    const normalizedAnswers: Record<string, string> = {};
+    for (const [key, value] of Object.entries(answers)) {
+      normalizedAnswers[key] = Array.isArray(value) ? value.join(", ") : String(value);
+    }
+    pending.resolve({
+      behavior: "allow",
+      updatedInput: { ...pending.input, answers: normalizedAnswers },
+    });
+  }
+
   async interrupt(): Promise<void> {
     this.activeAbort?.abort();
-    this.drainPendingApprovals("Interrupted by user.");
+    this.drainPending("Interrupted by user.");
   }
 
   async close(): Promise<void> {
     if (this.closed) return;
     this.closed = true;
     this.activeAbort?.abort();
-    this.drainPendingApprovals("Session closed.");
+    this.coalescer.dispose();
+    this.drainPending("Session closed.");
     this.hub.emit({
       type: "session.closed",
       sessionId: this.sessionId,
@@ -247,9 +339,13 @@ class ClaudeSession implements AgentSession {
     });
   }
 
-  private drainPendingApprovals(reason: string): void {
+  private drainPending(reason: string): void {
     for (const [id, pending] of this.pendingApprovals) {
       this.pendingApprovals.delete(id);
+      pending.resolve({ behavior: "deny", message: reason });
+    }
+    for (const [id, pending] of this.pendingQuestions) {
+      this.pendingQuestions.delete(id);
       pending.resolve({ behavior: "deny", message: reason });
     }
   }
@@ -281,4 +377,9 @@ export function createClaudeConnector(
   };
 }
 
-export { mapClaudePermissionMode, normalizeClaudeMessage } from "./normalize.ts";
+export {
+  extractClaudeUsage,
+  mapClaudePermissionMode,
+  normalizeClaudeMessage,
+  parseClaudeAskUserQuestions,
+} from "./normalize.ts";
