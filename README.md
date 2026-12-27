@@ -47,3 +47,10 @@ await session.close();
 ## Optional Upstream Reference Check
 
 See [UPSTREAM.md](./UPSTREAM.md) and [upstream.json](./upstream.json) to check what changed in `pingdotgg/t3code`'s connector files since the last review date (`pnpm upstream:check`, `pnpm upstream:diff`).
+
+## Website workspace
+
+The product site lives in [`apps/web`](apps/web). From the repository root, run
+`make web-dev` for a local preview on port 3000 (Python 3 and npm), or
+`make web-check` to check the scripts and links and build the static site in
+`apps/web/.output` with Node.js. The website has no runtime dependencies.
