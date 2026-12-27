@@ -1,0 +1,441 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Agent Connectors | One interface for local agents</title>
+    <meta
+      name="description"
+      content="Build a coding workspace in TypeScript with shared session events for Claude Code, Codex and ACP agents."
+    />
+    <link rel="stylesheet" href="site.css" />
+    <script defer src="site.js"></script>
+  </head>
+  <body id="top" style="--tone: #acdcea">
+    <header>
+      <div class="wrap">
+        <nav aria-label="Main">
+          <a href="#top" class="brand"
+            ><svg
+              aria-hidden="true"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path
+                d="M17 19a1 1 0 0 1-1-1v-2a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2a1 1 0 0 1-1 1z"
+              />
+              <path d="M17 21v-2" />
+              <path d="M19 14V6.5a1 1 0 0 0-7 0v11a1 1 0 0 1-7 0V10" />
+              <path d="M21 21v-2" />
+              <path d="M3 5V3" />
+              <path
+                d="M4 10a2 2 0 0 1-2-2V6a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2a2 2 0 0 1-2 2z"
+              />
+              <path d="M7 5V3" /></svg
+            >Agent Connectors</a
+          >
+          <a href="#examples">Examples</a><a href="#setup">Setup</a>
+          <a href="https://github.com/piyush-gambhir/agent-connectors#readme"
+            >Docs</a
+          ><a href="https://github.com/piyush-gambhir/agent-connectors"
+            ><img
+              class="mark"
+              src="brands/github.png"
+              alt=""
+              width="24"
+              height="24"
+            />GitHub</a
+          >
+        </nav>
+        <div class="pitch">
+          <div>
+            <small
+              ><svg
+                aria-hidden="true"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.8"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path d="m18 16 4-4-4-4" />
+                <path d="m6 8-4 4 4 4" />
+                <path d="m14.5 4-5 16" /></svg
+              >TypeScript library · Open source</small
+            >
+            <h1>One interface for local agents</h1>
+            <p>
+              Build a coding workspace in TypeScript with shared session events
+              for Claude Code, Codex and ACP agents.
+            </p>
+            <div class="actions">
+              <a class="action" href="#setup"
+                >Get started
+                <svg
+                  aria-hidden="true"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.8"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <path d="M5 12h14" />
+                  <path d="m12 5 7 7-7 7" /></svg
+              ></a>
+              <a
+                href="https://github.com/piyush-gambhir/agent-connectors#readme"
+                >Read docs
+                <svg
+                  aria-hidden="true"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.8"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <path d="M7 7h10v10" />
+                  <path d="M7 17 17 7" /></svg
+              ></a>
+            </div>
+          </div>
+          <div
+            role="group"
+            class="showcase terminal"
+            aria-label="Interactive preview"
+          >
+            <div class="surface">
+              <div class="chrome">
+                <svg
+                  aria-hidden="true"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.8"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <path
+                    d="M17 19a1 1 0 0 1-1-1v-2a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2a1 1 0 0 1-1 1z"
+                  />
+                  <path d="M17 21v-2" />
+                  <path d="M19 14V6.5a1 1 0 0 0-7 0v11a1 1 0 0 1-7 0V10" />
+                  <path d="M21 21v-2" />
+                  <path d="M3 5V3" />
+                  <path
+                    d="M4 10a2 2 0 0 1-2-2V6a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2a2 2 0 0 1-2 2z"
+                  />
+                  <path d="M7 5V3" /></svg
+                ><strong>Agent Connectors</strong><small>Sample</small>
+              </div>
+              <div class="stage" aria-live="polite">
+                <div class="scene">
+                  <small
+                    ><svg
+                      aria-hidden="true"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.8"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    >
+                      <path d="M12 19h8" />
+                      <path d="m4 17 6-6-6-6" />
+                    </svg>
+                    Claude</small
+                  ><b>Claude Code</b><code>Agent SDK</code
+                  ><code><em>›</em> @agent-connectors/claude</code>
+                </div>
+                <div class="scene" hidden>
+                  <small
+                    ><svg
+                      aria-hidden="true"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.8"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    >
+                      <path d="M12 19h8" />
+                      <path d="m4 17 6-6-6-6" />
+                    </svg>
+                    Codex</small
+                  ><b>Codex</b><code>JSON-RPC · stdio</code
+                  ><code><em>›</em> @agent-connectors/codex</code>
+                </div>
+                <div class="scene" hidden>
+                  <small
+                    ><svg
+                      aria-hidden="true"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.8"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    >
+                      <path d="M12 19h8" />
+                      <path d="m4 17 6-6-6-6" />
+                    </svg>
+                    ACP</small
+                  ><b>Compatible agents</b><code>ACP · stdio</code
+                  ><code><em>›</em> @agent-connectors/acp</code>
+                </div>
+              </div>
+              <div class="switch" role="group" aria-label="Preview options">
+                <button aria-pressed="true">Claude</button
+                ><button aria-pressed="false">Codex</button
+                ><button aria-pressed="false">ACP</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="partners">
+        <span
+          ><img
+            class="mark"
+            src="brands/claude.png"
+            alt=""
+            width="24"
+            height="24"
+          />Claude</span
+        ><span
+          ><img
+            class="mark"
+            src="brands/openai.png"
+            alt=""
+            width="24"
+            height="24"
+          />OpenAI</span
+        ><span
+          ><img
+            class="mark"
+            src="brands/typescript.png"
+            alt=""
+            width="24"
+            height="24"
+          />TypeScript</span
+        >
+      </div>
+    </header>
+    <main class="wrap">
+      <div class="story">
+        <h2>Compare the local runtimes</h2>
+        <p>
+          Choose a connector to see its transport. Your UI can handle a shared
+          session interface while each adapter manages a different local
+          process.
+        </p>
+      </div>
+      <section id="examples">
+        <div>
+          <h2>Walkthrough</h2>
+          <div class="choices" role="group" aria-label="Examples">
+            <button aria-controls="panel-0" aria-pressed="true">Claude</button
+            ><button aria-controls="panel-1" aria-pressed="false">Codex</button
+            ><button aria-controls="panel-2" aria-pressed="false">ACP</button>
+          </div>
+        </div>
+        <div aria-live="polite" style="min-width: 0">
+          <div class="example" id="panel-0">
+            <pre><code>@agent-connectors/claude</code></pre>
+            <p>
+              Create a session through the Agent SDK using your local Claude
+              login.
+            </p>
+          </div>
+          <div class="example" id="panel-1" hidden>
+            <pre><code>@agent-connectors/codex</code></pre>
+            <p>
+              Manage threads over the local Codex app server and receive
+              normalized events.
+            </p>
+          </div>
+          <div class="example" id="panel-2" hidden>
+            <pre><code>@agent-connectors/acp</code></pre>
+            <p>
+              Connect compatible command-line agents over standard input and
+              output.
+            </p>
+          </div>
+        </div>
+      </section>
+      <section id="setup">
+        <div>
+          <h2>Get started</h2>
+          <p>
+            Run in the repository with Node 22+ and pnpm. Choose the core
+            package and the connector your application needs.
+          </p>
+        </div>
+        <div class="install">
+          <pre><code>pnpm install
+pnpm check</code></pre>
+          <button class="copy">
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+              <path
+                d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"
+              /></svg
+            ><span aria-live="polite">Copy</span>
+          </button>
+        </div>
+      </section>
+      <section class="notes">
+        <div>
+          <h2>Common questions</h2>
+          <a href="https://github.com/piyush-gambhir/agent-connectors#readme"
+            ><svg
+              aria-hidden="true"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path d="M12 5v16" />
+              <path
+                d="M20.001 19A2 2 0 0 0 22 17V5a2 2 0 0 0-1.999-2L16 3.002A5 5 0 0 0 12 5a5 5 0 0 0-4-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 1.999 2H8a5 5 0 0 1 4 2 5 5 0 0 1 4-2z"
+              />
+            </svg>
+            Project guide
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path d="M7 7h10v10" />
+              <path d="M7 17 17 7" /></svg
+          ></a>
+        </div>
+        <div>
+          <details>
+            <summary>
+              Which package goes in shared UI code?<svg
+                aria-hidden="true"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.8"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path d="m6 9 6 6 6-6" />
+              </svg>
+            </summary>
+            <p>
+              Use @agent-connectors/core for the session interface and
+              normalized events. Keep adapter imports where you create sessions.
+            </p>
+          </details>
+          <details>
+            <summary>
+              How should I handle streaming text?<svg
+                aria-hidden="true"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.8"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path d="m6 9 6 6 6-6" />
+              </svg>
+            </summary>
+            <p>
+              Append text.delta events as they arrive. Keep reasoning and tool
+              events separate from the assistant’s displayed answer.
+            </p>
+          </details>
+          <details>
+            <summary>
+              Do I need an application server?<svg
+                aria-hidden="true"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.8"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path d="m6 9 6 6 6-6" />
+              </svg>
+            </summary>
+            <p>
+              The connectors run against local agents. Install and authenticate
+              the chosen runtime on the machine that starts the session.
+            </p>
+          </details>
+        </div>
+      </section>
+    </main>
+    <footer>
+      <div class="wrap">
+        <a href="#top" class="brand"
+          ><svg
+            aria-hidden="true"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path
+              d="M17 19a1 1 0 0 1-1-1v-2a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2a1 1 0 0 1-1 1z"
+            />
+            <path d="M17 21v-2" />
+            <path d="M19 14V6.5a1 1 0 0 0-7 0v11a1 1 0 0 1-7 0V10" />
+            <path d="M21 21v-2" />
+            <path d="M3 5V3" />
+            <path
+              d="M4 10a2 2 0 0 1-2-2V6a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2a2 2 0 0 1-2 2z"
+            />
+            <path d="M7 5V3" /></svg
+          >Agent Connectors</a
+        ><a href="https://github.com/piyush-gambhir/agent-connectors#readme"
+          >Documentation</a
+        ><a href="https://github.com/piyush-gambhir/agent-connectors/issues"
+          >Issues
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="M7 7h10v10" />
+            <path d="M7 17 17 7" /></svg
+        ></a>
+      </div>
+      <div class="credit">
+        Independent project. Product names and logos belong to their respective
+        owners. <a href="brands/sources.md">Logo sources</a>
+      </div>
+    </footer>
+  </body>
+</html>

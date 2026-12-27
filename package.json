@@ -13,7 +13,10 @@
     "check": "pnpm build && pnpm test",
     "upstream:check": "node scripts/upstream.mjs check",
     "upstream:diff": "node scripts/upstream.mjs diff",
-    "upstream:status": "node scripts/upstream.mjs status"
+    "upstream:status": "node scripts/upstream.mjs status",
+    "web:dev": "npm --prefix apps/web run dev",
+    "web:build": "node apps/web/build.mjs",
+    "web:check": "node --check apps/web/public/site.js && node apps/web/build.mjs"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
